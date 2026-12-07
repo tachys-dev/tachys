@@ -303,6 +303,49 @@ def test_symmetrize_wf_sector_chars_matches_hand_formula():
     assert jnp.allclose(actual, expected)
 
 
+def _zero_at_identity_apply(params, state):
+    """_toy_apply, with psi = 0 (log psi = -inf) where the first site holds 1."""
+    x = get_array(state)
+    return jnp.where(x[..., 0] == 1., -jnp.inf, _toy_apply(params, state).real).astype(jnp.complex128)
+
+
+def test_symmetrize_wf_zero_identity_term():
+    # psi(x) = 0 at the configuration itself, not at its translates: the sum is
+    # that of the other terms, finite, and so is its gradient
+    lat = chain(4)
+    perms, _ = translation_group(lat)
+    state = SpinState(spins=jnp.array([[1., 2., 3., 4.]]), lattice=lat)
+    params = {"w": jnp.array([0.1, 0.2, -0.15, 0.05])}
+
+    wrapped = symmetrize_wf(_zero_at_identity_apply, perms)
+    actual = wrapped(params, state)
+
+    raw = jnp.stack([_toy_apply(params, replace_array(state, get_array(state)[..., perms[t]]))
+                     for t in range(1, perms.shape[0])], axis=0)
+    expected = jnp.log(jnp.sum(jnp.exp(raw), axis=0))
+    assert jnp.all(jnp.isfinite(actual))
+    assert jnp.allclose(actual, expected)
+
+    grad = jax.grad(lambda p: wrapped(p, state).real.sum())(params)
+    grad_ref = jax.grad(lambda p: jnp.log(jnp.sum(jnp.exp(jnp.stack([
+        _toy_apply(p, replace_array(state, get_array(state)[..., perms[t]]))
+        for t in range(1, perms.shape[0])]).real), axis=0)).sum())(params)
+    assert jnp.allclose(grad["w"], grad_ref["w"])
+
+
+def test_symmetrize_wf_all_terms_zero_or_nan():
+    lat = chain(4)
+    perms, _ = translation_group(lat)
+    state = SpinState(spins=jnp.array([[1., 2., 3., 4.]]), lattice=lat)
+
+    zero = symmetrize_wf(lambda p, s: jnp.full(get_array(s).shape[0], -jnp.inf, jnp.complex128), perms)
+    assert jnp.real(zero({}, state)) == -jnp.inf
+
+    nan_at_identity = symmetrize_wf(
+        lambda p, s: jnp.where(get_array(s)[..., 0] == 1., jnp.nan, 0.).astype(jnp.complex128), perms)
+    assert jnp.isnan(nan_at_identity({}, state)).all()
+
+
 # ─── combine_perm_groups ──────────────────────────────────────────────────────
 
 def test_combine_perm_groups_matches_nested_symmetrize_wf():

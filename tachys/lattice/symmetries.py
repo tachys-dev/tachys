@@ -201,24 +201,35 @@ def sign_permutation(config, perm_inv):
 
 
 def _combine_symmetrized_terms(outputs, sector_chars=None):
-    """Shared combine step for symmetrize_wf: shifted, complex-safe
-    log-sum-exp across the leading (group-element) axis.
-    Generalizes singlet_symm's 2-term pattern to M = outputs.shape[0] terms.
-    Not jax.scipy.special.logsumexp (never used anywhere in this codebase,
-    since it needs jnp.max, undefined for complex log-amplitudes); shifting
-    by the FIRST term rather than the max is this codebase's established
-    idiom (see singlet_symm/time_reversal above).
+    """Combine step of symmetrize_wf: log sum_g exp(o_g + i pi c_g) over the
+    leading (group-element) axis, as
 
-    sector_chars, if given, is a real (M,) array of pi-multiples folded in as
-    exp(i*pi*sector_chars) before combining - real +-1 characters only in
-    this pass (general complex characters, e.g. momentum_phases, are a
-    separate, harder follow-up: the "shift by first term" trick doesn't
-    trivially generalize to complex weights).
+        s + log sum_g exp(o_g + i pi c_g - s),   s = max_g Re o_g + i Im o_0,
+
+    with the max over the finite real parts. The real shift keeps every exp
+    <= 1, and a term with o_g = -inf (a zero amplitude) drops out, the
+    identity term included. The imaginary shift keeps the identity term's
+    branch of the phase. s is a constant for the derivatives (they do not
+    depend on it). A NaN term gives NaN; all terms -inf give -inf.
+
+    Parameters
+    ----------
+    outputs      : jax.Array, shape (M, N_mc) — log-amplitudes o_g, identity first.
+    sector_chars : array, shape (M,), optional — real characters c_g, in units of pi.
+
+    Returns
+    -------
+    log_psi : jax.Array, shape (N_mc,) — the combined log-amplitude.
     """
     if sector_chars is not None:
         outputs = outputs + 1j * jnp.pi * jnp.asarray(sector_chars)[:, None]
-    zeroth = outputs[0]
-    return zeroth + jnp.log(jnp.sum(jnp.exp(outputs - zeroth), axis=0))
+    re = jnp.real(outputs)
+    shift = jnp.max(jnp.where(jnp.isfinite(re), re, -jnp.inf), axis=0)
+    shift = jnp.where(jnp.isfinite(shift), shift, 0.0)
+    if jnp.iscomplexobj(outputs):
+        shift = shift + 1j * jnp.imag(outputs[0])
+    shift = jax.lax.stop_gradient(shift)
+    return shift + jnp.log(jnp.sum(jnp.exp(outputs - shift), axis=0))
 
 
 def symmetrize_wf(wf_apply, perms, sector_chars=None):
