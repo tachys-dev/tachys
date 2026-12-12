@@ -176,9 +176,7 @@ def _parameter_updates(
     the layout ``center_sr_solution`` expects: ``(M,)`` in mode="real", ``(2M,)``
     holding ``[u, v]`` in mode="complex", replicated. It must take the NTK in
     the layout of the backend that built it: the optimizers pass their
-    backend's ``linear_solver_cholesky``, and the real-time dynamics driver
-    passes its backend's ``linear_solver_eigh`` (see tachys.dynamics.tdvp),
-    which regularizes by discarding small eigenvalues.
+    backend's ``linear_solver_cholesky``.
 
     With a ``dtype``, the network evaluations run in it. Below float64 the VJP
     contracts the NTK's own per-sample Jacobian, on the same ``nbatches``
@@ -206,7 +204,7 @@ def _parameter_updates(
 # ─── Base class ────────────────────────────────────────────────────────────────
 
 class _BaseOptimizer(struct.PyTreeNode):
-    """Fields shared by the SR-family optimizers and TDVP.
+    """Fields shared by the SR-family optimizers.
 
     diag_shift : Tikhonov shift of the NTK.
     mode       : "real" or "complex". Static field.
@@ -230,15 +228,13 @@ class _BaseOptimizer(struct.PyTreeNode):
                  ``diag_shift`` can leave the shifted NTK indefinite. The
                  Cholesky solve then fails and, as for any failed solve, the SR
                  step is silently zero (SPRING and MARCH keep only their
-                 momentum term). TDVP's eigh solver drops those directions
-                 instead.
+                 momentum term).
     kernels    : the kernel backend. Static field. "default" builds the whole
                  NTK on every device and solves it there (``_kernels``).
                  "distributed" keeps each device's rows of it and solves the
-                 row-sharded system with JAXMg, one GPU per process
-                 (``_kernels_distributed``): by Cholesky for the optimizers,
-                 by eigh for TDVP. It needs JAXMg 1.4.2 or later. With a
-                 single device it falls back to "default", with a warning.
+                 row-sharded system by Cholesky with JAXMg, one GPU per process
+                 (``_kernels_distributed``). It needs JAXMg 1.4.2 or later. With
+                 a single device it falls back to "default", with a warning.
     """
     diag_shift: float
     mode: str     = struct.field(pytree_node=False)

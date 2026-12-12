@@ -1,11 +1,11 @@
 """Kernel backend that keeps the NTK row-sharded and solves it with JAXMg.
 
-Selected with ``kernels="distributed"`` on SR, SPRING, MARCH or TDVP. The
+Selected with ``kernels="distributed"`` on SR, SPRING or MARCH. The
 default backend, ``_kernels``, psums the whole NTK onto every device and solves
 it there. Here each device builds and keeps only its own rows of the kernel, and
 JAXMg solves the row-sharded system across
 all of them: ``potrs_shardmap_ctx`` in the Cholesky solver of SR, SPRING and
-MARCH, ``syevd_shardmap_ctx`` in the eigh solver of TDVP. Both take this
+MARCH, ``syevd_shardmap_ctx`` in ``linear_solver_eigh``. Both take this
 device's rows inside the step's shard_map over 'i', which needs JAXMg 1.4.2 or
 later. The two backends are called from the same place, take the same
 arguments and return the solution in the same layout, so the rest of the step

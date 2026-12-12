@@ -1004,7 +1004,7 @@ The building blocks of the optimizers, for writing new ones. They run inside
 | `ntk_parallel_fn(state, wf, nbatches, mode, V=None, dtype=None)` | The kernel of the whole batch before centring, of shape `(N_mc, N_mc)`, or `(N_mc, N_mc, 2, 2)` in `"complex"` mode, with the Jacobian contractions split among the devices. Every Jacobian is first shifted by its mean over the first 16 walkers of each device: the centring removes any such constant exactly, and subtracting it before the contraction keeps the cancellation of the mean out of the rounding. `V` is the rescaling of MARCH. |
 | `center_ntk(ntk, weights, state)` | Subtracts the row, column and global means; per system for a `FoundationState`. |
 | `linear_solver_cholesky(ntk, eps, diag_shift, mode="complex")` | Solves $(K + \lambda I)\,x = \varepsilon$ by Cholesky decomposition. In `"complex"` mode, as a real system of twice the size, returning `[u, v]` with $x = u + iv$. A failed solve returns zeros. |
-| `linear_solver_eigh(ntk, eps, diag_shift, mode="complex", rcond=1e-8, atol=0.0)` | The same system, by diagonalization: eigenvalues below `max(rcond * λ_max, atol)` are discarded, and `diag_shift` is added to the others. Used by `TDVP`. |
+| `linear_solver_eigh(ntk, eps, diag_shift, mode="complex", rcond=1e-8, atol=0.0)` | The same system, by diagonalization: eigenvalues below `max(rcond * λ_max, atol)` are discarded, and `diag_shift` is added to the others. |
 | `center_sr_solution(sr_solution, state, mode, weights)` | Centres the solution before it is mapped back to parameter space; per system for a `FoundationState`. |
 
 ## Training
@@ -1204,170 +1204,6 @@ of its group, sharded like `x`, so that
 `x - grouped_mean(x, y, K, broadcast=True)` centres each group. `K` must be a
 Python integer.
 
-## Real-time dynamics
-
-*`tachys.dynamics`*
-
-Real-time evolution (t-VMC) follows $i\,\partial_t|\psi\rangle = H|\psi\rangle$
-within the variational manifold. By the time-dependent variational principle,
-the real parameters evolve as
-
-$$
-S\,\dot\theta = \mathrm{Im}\,F, \qquad
-S_{kl} = \mathrm{Re}\langle \Delta O_k^{*}\,\Delta O_l\rangle, \qquad
-F_k = \langle \Delta O_k^{*}\,\Delta E_L\rangle ,
-$$
-
-with $\Delta$ the deviation from the sample mean. Imaginary time gives
-$S\,\dot\theta = -\mathrm{Re}\,F$ instead, the direction of the SR step, since
-$\nabla E = 2\,\mathrm{Re}\,F$. tachys solves the equation with the same
-kernel as `SR`, with two differences. The kernel is singular, since the
-centring gives it zero modes and its rank cannot exceed the number of
-parameters: `TDVP` discards its smallest eigenvalues instead of adding a
-diagonal shift. And a step is a Runge–Kutta step, which draws a new sample at
-each stage. The ansatz must be complex, since the evolution creates a phase.
-
-### `TDVP`
-
-*`tachys.dynamics`*
-
-```python
-class TDVP(*, diag_shift=0.0, mode, nbatches=1, dtype=None, kernels="default", rcond=1e-8, atol=0.0)
-```
-
-The velocity $\dot\theta$, called like an optimizer:
-`dtheta_dt, opt_state = tdvp(E_L, opt_state, state, wf)`. It returns the
-physical time derivative, which the integrators apply as
-$\theta + \Delta t\,\dot\theta$; `apply_gradients`, which subtracts, would
-reverse time.
-
-| Field | Description |
-|---|---|
-| `rcond` | Eigenvalues of the kernel below `rcond` times the largest are discarded. The main parameter of a t-VMC run. Default `1e-8`. |
-| `atol` | Absolute lower bound of that cutoff. Default `0.0`. |
-| `diag_shift` | Added to the eigenvalues that are kept. Default `0.0`. |
-| `mode` | Must be `"complex"`. |
-| `kernels` | As for the optimizers. With `"distributed"`, JAXMg diagonalizes the kernel across the GPUs. |
-| `nbatches`, `dtype` | As for the optimizers. |
-
-`init` returns an empty `TDVPState()`.
-
----
-
-### `evolve`
-
-*`tachys.dynamics`*
-
-```python
-evolve(key, H, state, wf, tdvp, action, N_steps, dt, N_mc,
-       integrator="rk4", t0=0.0, wandb_run=None, log_callback_fn=None,
-       nsweeps=1, opt_state=None, start_step=0, tdvp_error_every=0,
-       tdvp_error_rule="rect")
-```
-
-The real-time counterpart of `train`: advances `wf` by `N_steps` steps of size
-`dt`, and prints at every step the time, the energy per site, its variance and
-its drift since the start.
-
-| Parameter | Description |
-|---|---|
-| `H` | The Hamiltonian, or a function `t -> H(t)` for a time-dependent one. `H(t)` may change the values of the couplings, not the structure of the operator; `evolve` checks this at the start. |
-| `wf` | A complex `WaveFunction`, for instance the result of `train`. |
-| `tdvp` | A `TDVP`; an optimizer raises an error. |
-| `dt` | Time step. A step costs one sample and one solve per stage of the integrator. |
-| `integrator` | `"rk4"` (default), `"heun"`, or an `ExplicitRK`. |
-| `t0` | Time of the first step. Default `0.0`. |
-| `nsweeps` | Sweeps per stage. Default `1`. A slow drift of the energy means that the chains lag behind the wavefunction: increase `nsweeps`. |
-| `tdvp_error_every` | Measure the TDVP error every this many steps (see `TDVPError`); `0`, the default, never. |
-| `tdvp_error_rule` | `"rect"` (default) or `"trapezoid"`, see `TDVPError`. |
-
-The other parameters are those of `train`; `log_callback_fn` receives the
-wavefunction at the start of each step and the batch sampled from it.
-
-**Returns** `(key, state, wf, opt_state, history)`. `history` has, with one
-entry per step, the keys `"t"`, `"energy"` (per site), `"energy_real"` (the
-total), `"variance_per_site"` and `"acceptance"`; with `tdvp_error_every`, also
-`"R2"` and `"tdvp_rate"`, and `"tdvp_error"`, the history of the `TDVPError`
-measurements.
-
----
-
-### Integrators
-
-*`tachys.dynamics`*
-
-```python
-class ExplicitRK(name, c, A, b, order)
-Heun()                       # second order, 2 stages
-RK4()                        # fourth order, 4 stages
-get_integrator(integrator)   # "heun", "rk4" or an ExplicitRK
-```
-
-An explicit Runge–Kutta scheme, defined by its Butcher tableau: the stage
-times `c`, the lower-triangular coefficients `A` and the weights `b`.
-`step(rhs, key, t, wf, state, dt)` advances one step and returns
-`(key, wf, state, ks, auxes)`, with `rhs(key, t, wf, state)` returning
-`(key, state, dtheta_dt, aux)`. The Markov chains carry over from one stage to
-the next, and every stage draws a new sample.
-
----
-
-### `tdvp_error_rate`
-
-*`tachys.dynamics`*
-
-```python
-tdvp_error_rate(wf, state, E_L, dtheta_dt, mode="complex")
-```
-
-The residual of the TDVP equation for the velocity `dtheta_dt`, per unit time
-squared,
-
-$$
-\frac{\delta s^2}{\delta t^2} = \mathrm{Var}(H) + \dot\theta^T S\,\dot\theta - 2\,\mathrm{Im}(F)^T\dot\theta ,
-$$
-
-where $\delta s$ is the Fubini–Study distance, after one step, between the
-exact and the variational evolution. `wf` must hold the parameters at which
-`E_L` was measured, before the step.
-
-**Returns** a `TDVPErrorEstimate` with the fields `rate`
-($\delta s^2/\delta t^2$), `var_H`, `quad` ($\dot\theta^T S\,\dot\theta$),
-`force` ($2\,\mathrm{Im}(F)^T\dot\theta$), `ratio` (`force / (2 * quad)`, 1
-when $\dot\theta$ solves the TDVP equation) and `decomposed`
-(`var_H + quad - force`, equal to `rate` up to rounding).
-
----
-
-### `TDVPError`
-
-*`tachys.dynamics`*
-
-```python
-class TDVPError(rule="rect", prefix="tdvp")
-```
-
-Accumulates the integrated error
-
-$$
-\mathcal{R}^2(t) = \frac{1}{\sqrt{N_s}} \int_0^t \sqrt{\frac{\delta s^2}{\delta t^2}}\; dt'
-$$
-
-from `tdvp_error_rate` measurements; `evolve(..., tdvp_error_every=n)` builds
-one and measures every `n` steps. `rule` extends each measurement to the steps
-before the next one: `"rect"` holds it constant, `"trapezoid"` interpolates
-linearly. $\sqrt{N_s}\,\mathcal{R}^2$ bounds the Fubini–Study angle between
-the exact and the variational state. It does not include the error of the time
-discretization, and it can only grow: the current `rate`, or `rate / var_H`,
-shows better whether the state is drifting away now.
-
-| Member | Description |
-|---|---|
-| `R2` | $\mathcal{R}^2$ at the last measurement. |
-| `history` | Dict of lists, with one entry per measurement: `step`, `t`, `rate`, `R2`, `var_H`, `quad`, `force`, `ratio`. |
-| `accumulate(step, t, Ns, est)` | Adds a `TDVPErrorEstimate` and returns the metrics to log. |
-| `reset()` | Clears `R2` and `history`. |
-
 ## Exact diagonalization
 
 *`tachys.lattice.exact_diag`*
@@ -1390,7 +1226,7 @@ have both diagonal and off-diagonal terms.
 
 *`tachys.checkpoint`*
 
-`train` and `evolve` write checkpoints when they are given a `wandb_run`, to
+`train` writes checkpoints when it is given a `wandb_run`, to
 `wandb_run.dir/checkpoints`. Each checkpoint holds the parameters, the
 optimizer state, the configurations and the PRNG key, and is labelled by the
 number of steps done.

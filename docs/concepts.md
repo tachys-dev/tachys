@@ -202,28 +202,7 @@ wf = wf.apply_gradients(updates, lr)
 ## Other algorithms
 
 Any step of the loop can be replaced, and the functions combined in other ways,
-to implement other algorithms. Real-time evolution (t-VMC) keeps the first two
-steps and changes the last two: `TDVP` returns the time derivative
-$\dot\theta$ of the parameters, with the call of an optimizer, and the
-parameters move forward in time instead of down the gradient:
-
-```{code-block} python
-:emphasize-lines: 9, 10
-
-from tachys.dynamics import TDVP
-
-tdvp = TDVP(mode="complex")
-opt_state = tdvp.init(wf.params)
-dt = 0.01
-
-state, log_amps, acceptance = sample(N_sweeps, state, action, mc_keys, wf)
-E_L, e_mean, e2_mean = compute_expectation(H, wf, state, log_amps)
-dtheta_dt, opt_state = tdvp(E_L, opt_state, state, wf)
-wf = wf.replace(params=jax.tree.map(lambda p, v: p + dt * v, wf.params, dtheta_dt))
-```
-
-This is an Euler step; `evolve` (see the {doc}`api`) makes the same calls at
-each stage of a Runge–Kutta integrator. In the same way, `compute_expectation`
-measures any observable on the sample, any optimizer with the interface of `SR`
-can take its place, and {doc}`foundation_models` trains one network on many
-Hamiltonians with the loop unchanged.
+to implement other algorithms. `compute_expectation` measures any observable
+on the sample, any optimizer with the interface of `SR` can take its place,
+and {doc}`foundation_models` trains one network on many Hamiltonians with the
+loop unchanged.

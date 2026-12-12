@@ -77,9 +77,8 @@ def test_matches_the_default_backend(results, group):
     solvers : the Cholesky and the eigh solves, inside shard_map, on a random
               kernel.
     updates : two steps of SR/SPRING/MARCH (real/complex, weighted or not, and
-              a FoundationState) and of TDVP (weighted or not) through their
-              own step, with kernels="default" and kernels="distributed" in
-              one process.
+              a FoundationState) through their own step, with
+              kernels="default" and kernels="distributed" in one process.
     """
     tol = _TOLERANCES[group]
     worst = {name: err for name, err in results[group].items() if not err <= tol}
@@ -124,14 +123,6 @@ def test_unknown_kernels_raise():
     from tachys.optimizer import SR
     with pytest.raises(ValueError, match="kernels='jaxmg'"):
         SR(diag_shift=1e-3, mode="real", kernels="jaxmg")
-
-
-def test_tdvp_accepts_distributed(monkeypatch):
-    from tachys.dynamics import TDVP
-    from tachys.optimizer import _kernels_distributed, optimizers
-    monkeypatch.setattr(optimizers, "n_devices", _FORCED_DEVICE_COUNT)
-    tdvp = TDVP(mode="complex", kernels="distributed")
-    assert tdvp._backend is _kernels_distributed
 
 
 @pytest.mark.parametrize("version, ok", [("1.4.0", False), ("1.4.2", True), ("1.10.0", True)])

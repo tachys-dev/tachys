@@ -1,4 +1,4 @@
-"""The spectrally-truncated solver used by the real-time dynamics driver.
+"""The spectrally-truncated solver, ``linear_solver_eigh``.
 
 Anchored against ``linear_solver_cholesky`` (which the SR regression tests pin
 numerically) and against ``numpy.linalg.pinv``, so this file does not itself

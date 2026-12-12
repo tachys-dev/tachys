@@ -20,7 +20,6 @@ import numpy as np
 import pytest
 from jax.flatten_util import ravel_pytree
 
-from tachys.dynamics import TDVP
 from tachys.lattice.exact_diag import build_sparse_hamiltonian
 from tachys.lattice.fermions.fermion_operators import (
     Cdn, Cdn_dag, Cup, Cup_dag, HoppingDown, HoppingUp, Ndn, Nup,
@@ -197,16 +196,15 @@ def test_fermion_sparse_matrix_is_O_not_its_transpose():
     np.testing.assert_allclose(mat.toarray(), dense, atol=1e-12)
 
 
-# ---------------------------------------------- gradients and dynamics -----
-# SR and TDVP take the local energies from the estimator, and their formulas,
-# grad E = 2 Re <dO* dE_L> and Re(S) thetadot = Im <dO* dE_L>, hold for the
-# row-based E_L = (H psi) / psi only. The models below are Hermitian but not
-# real (a Dzyaloshinskii-Moriya term and a field along y; a complex hopping),
-# so H != H^T and the old column convention would optimize and evolve under
-# H^T = H* instead. The whole basis is the batch and the weights are |psi|^2,
-# so the weighted optimizer path averages exactly. The wavefunction is a lookup
-# table with real parameters, log psi(x) = a[x] + i b[x]: it spans the whole
-# Hilbert space, so TDVP is exact and must reproduce i d/dt psi = H psi.
+# ------------------------------------------------------------ gradients -----
+# SR takes the local energies from the estimator, and its formula,
+# grad E = 2 Re <dO* dE_L>, holds for the row-based E_L = (H psi) / psi only.
+# The models below are Hermitian but not real (a Dzyaloshinskii-Moriya term and
+# a field along y; a complex hopping), so H != H^T and the old column convention
+# would optimize under H^T = H* instead. The whole basis is the batch and the
+# weights are |psi|^2, so the weighted optimizer path averages exactly. The
+# wavefunction is a lookup table with real parameters,
+# log psi(x) = a[x] + i b[x].
 
 D, G = 0.7, -0.4
 SPIN_H = (Sz(0) * Sz(1) + 0.5 * Splus(0) * Sminus(1) + 0.5 * Sminus(0) * Splus(1)
@@ -268,17 +266,3 @@ def test_sr_update_is_the_natural_gradient_of_psi_H_psi(name):
     sr = SR(diag_shift=lam, mode="complex")
     updates, _ = sr(E_L, sr.init(wf.params), state, wf, weights=jnp.asarray(p * len(p)))
     np.testing.assert_allclose(ravel_pytree(updates)[0], expected, atol=1e-10)
-
-
-@pytest.mark.parametrize("name", list(MODELS))
-def test_tdvp_velocity_solves_the_schrodinger_equation(name):
-    H, H_dense, state, wf, E_L, psi, p, O, flat, log_psi_of = _setup(name)
-
-    tdvp = TDVP(mode="complex", rcond=1e-10)
-    velocity, _ = tdvp(E_L, tdvp.init(wf.params), state, wf, weights=jnp.asarray(p * len(p)))
-    dlog_psi_dt = O @ np.asarray(ravel_pytree(velocity)[0])
-
-    # i d/dt psi = H psi, up to the norm and global phase TDVP leaves free:
-    # d/dt log psi(x) + i (H psi)(x) / psi(x) is the same constant for every x.
-    residual = dlog_psi_dt + 1j * (H_dense @ psi) / psi
-    np.testing.assert_allclose(residual - p @ residual, 0, atol=1e-10)

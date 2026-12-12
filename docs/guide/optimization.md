@@ -76,8 +76,7 @@ The parameters of `SR` are
   of it and solves the system with JAXMg across the GPUs, one per process, so
   that the kernel's memory is split among them. It needs JAXMg 1.4.2 or
   later, installed separately: `pip install "jaxmg[cuda13]>=1.4.2"`, or
-  `jaxmg[cuda12]` for CUDA 12 ({doc}`../installation`). `TDVP` takes the
-  same field.
+  `jaxmg[cuda12]` for CUDA 12 ({doc}`../installation`).
 
 ## Momentum: SPRING and MARCH
 

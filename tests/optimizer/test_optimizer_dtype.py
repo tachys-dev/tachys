@@ -1,5 +1,5 @@
 """The optimizers' ``dtype`` field: the precision of the network evaluations
-inside an SR-family or TDVP update.
+inside an SR-family update.
 
 ``dtype=None`` is the pre-existing code path, pinned by the regression values of
 the other optimizer tests. These pin the new one:
@@ -30,7 +30,6 @@ from jax.sharding import PartitionSpec as P
 
 from testing_ansatz import SpinRBM, frozen_params
 from testing_configs import frozen_config
-from tachys.dynamics import TDVP
 from tachys.lattice.lattice_database import square
 from tachys.lattice.operator.local_estimator import local_estimator
 from tachys.lattice.spins.hamiltonians.heisenberg import heisenberg_square_pbc
@@ -118,22 +117,6 @@ def test_float32_dtype_is_close_and_keeps_the_parameter_dtypes(make_optimizer, m
         # the diag_shift=1e-3 solve amplifies float32 rounding.
         assert _max_rel_err(step_got[0], step_ref[0]) < 1e-2
         assert _dtypes(step_got) == _dtypes(step_ref)
-
-
-@pytest.mark.parametrize("weights", [None, WEIGHTS], ids=["unweighted", "weighted"])
-def test_tdvp_dtype(weights):
-    H, state, wf = _setup("complex")
-    E_L = _local_energies(H, state, wf)
-
-    def velocity(dtype):
-        tdvp = TDVP(mode="complex", dtype=dtype)
-        return tdvp(E_L, tdvp.init(wf.params), state, wf, weights=weights)[0]
-
-    ref = velocity(None)
-    assert _max_rel_err(velocity(jnp.float64), ref) < 1e-9     # measured <= 1e-11
-    f32 = velocity(jnp.float32)
-    assert _max_rel_err(f32, ref) < 1e-3                       # measured 1.6e-4
-    assert _dtypes(f32) == _dtypes(ref)
 
 
 def _ntk(state, wf, dtype):

@@ -45,7 +45,6 @@ from tachys.lattice.lattice_database import square
 from tachys.lattice.operator.local_estimator import compute_expectation, local_estimator
 from tachys.lattice.spins.hamiltonians.heisenberg import heisenberg_square_pbc
 from tachys.lattice.spins.spin_state import SpinState
-from tachys.dynamics import TDVP
 from tachys.optimizer import MARCH, SPRING, SR
 from tachys.optimizer import _kernels
 from tachys.optimizer import _kernels_distributed as dist
@@ -299,11 +298,6 @@ def run_updates(kernels):
         fH, fstate, fwf = foundation_setup()
         results[f"SR_foundation_{mode}"] = two_steps(SR(diag_shift=DIAG_SHIFT, mode=mode, kernels=kernels),
                                                      fH, fstate, fwf, None, foundation_local_energies)
-
-    H, state, wf = spin_setup("complex")
-    for wname, weights in (("", None), ("_weighted", WEIGHTS)):
-        tdvp = TDVP(mode="complex", nbatches=2, kernels=kernels)
-        results[f"TDVP_complex{wname}"] = two_steps(tdvp, H, state, wf, weights, spin_local_energies)
     return results
 
 

@@ -58,7 +58,7 @@ pip install "tachys[cuda13,wandb]"
 
 ## JAXMg
 
-With `kernels="distributed"`, the optimizers and `TDVP` solve the kernel
+With `kernels="distributed"`, the optimizers solve the kernel
 across the GPUs with [JAXMg](https://github.com/flatironinstitute/jaxmg) 1.4.2
 or later. It is installed separately, with the CUDA extra that matches jax's,
 which brings cuSOLVERMp:

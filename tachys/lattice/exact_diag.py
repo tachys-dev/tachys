@@ -17,7 +17,7 @@ def build_sparse_hamiltonian(state_full_hilbert, H, pack):
 
     Split out of ``exact_diag`` so the matrix itself is reachable — needed by
     anything that wants more than the extremal eigenpairs, e.g. exact real-time
-    propagation ``exp(-i H t) psi`` for validating ``tachys.dynamics``.
+    propagation ``exp(-i H t) psi``.
 
     Parameters
     ----------
