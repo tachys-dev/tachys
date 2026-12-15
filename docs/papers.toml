@@ -5,6 +5,13 @@
 # tutorial in these docs (a path from the site root), shown as buttons.
 
 [[paper]]
+title = "Neural-Network Backflow Resonating Valence Bond States for Frustrated Quantum Spin Systems"
+authors = "L. L. Viteritti, A. Sinibaldi, R. Rende"
+year = 2026
+ref = "arXiv:2612.20042"
+url = "https://arxiv.org/abs/2612.20042"
+
+[[paper]]
 title = "Gapless Nature of Spin Liquid in the <em>S</em>&nbsp;=&nbsp;1/2 Kagome Heisenberg Antiferromagnet with Neural-Network Quantum States"
 authors = "A. Raikos, A. Sinibaldi, R. Rende, G. Carleo, F. Becca, L. L. Viteritti"
 year = 2026

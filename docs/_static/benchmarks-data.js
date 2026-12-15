@@ -141,7 +141,7 @@ const BENCHMARKS = [
       },
       {
         energy: -0.4976921, display: "−0.4976921(4)", wf: "CNN", kind: "NQS",
-        params: "", prior: "Yes",
+        params: "1071488", prior: "Yes",
         ref: "Chen & Heyl, Nat. Phys. 20, 1476",
         url: "https://doi.org/10.1038/s41567-024-02566-1", year: 2024,
       },
@@ -153,9 +153,16 @@ const BENCHMARKS = [
       },
       {
         energy: -0.4976939, display: "−0.4976939(2)", wf: "CNN-MPS", kind: "Hybrid",
-        params: "≈ 200,000", prior: "Yes",
+        params: "", prior: "Yes",
         ref: "Fan et al., arXiv:2603.14425",
         url: "https://arxiv.org/abs/2603.14425", year: 2026,
+      },
+      {
+        energy: -0.4976960, display: "−0.4976960(3)", wf: "SBP + DSL", kind: "NQS",
+        variance: "0.0000439(7)", params: "1,297,242", prior: "",
+        ref: "Viteritti, Sinibaldi & Rende, arXiv:2612.20042",
+        url: "https://arxiv.org/abs/2612.20042", year: 2026,
+        tachys: true,
       },
     ],
   },
@@ -197,7 +204,7 @@ const BENCHMARKS = [
       },
       {
         energy: -0.4969140, display: "−0.4969140(5)", wf: "CNN-MPS", kind: "Hybrid",
-        params: "≈ 200,000", prior: "Yes",
+        params: "", prior: "Yes",
         ref: "Fan et al., arXiv:2603.14425",
         url: "https://arxiv.org/abs/2603.14425", year: 2026,
       },
@@ -224,7 +231,7 @@ const BENCHMARKS = [
       },
       {
         energy: -0.4967987, display: "−0.4967987(6)", wf: "CNN-MPS", kind: "Hybrid",
-        params: "≈ 200,000", prior: "Yes",
+        params: "", prior: "Yes",
         ref: "Fan et al., arXiv:2603.14425",
         url: "https://arxiv.org/abs/2603.14425", year: 2026,
       },
