@@ -141,7 +141,7 @@ const BENCHMARKS = [
       },
       {
         energy: -0.4976921, display: "−0.4976921(4)", wf: "CNN", kind: "NQS",
-        params: "1071488", prior: "Yes",
+        variance: "0.000180(4)", params: "1071488", prior: "Yes",
         ref: "Chen & Heyl, Nat. Phys. 20, 1476",
         url: "https://doi.org/10.1038/s41567-024-02566-1", year: 2024,
       },
