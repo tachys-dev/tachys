@@ -41,6 +41,17 @@ sphinx-autobuild docs docs/_build/html
 
 Watches `docs/` for changes and refreshes the browser automatically.
 
+## Benchmark data
+
+The benchmarks page and the landing page load their data from
+[tachys_benchmarks](https://github.com/tachys-dev/tachys_benchmarks), which
+publishes it on GitHub Pages: a new result is a commit there, not here. To
+preview unpublished edits, build against a local checkout of it:
+
+```bash
+TACHYS_BENCHMARKS=../tachys_benchmarks python -m sphinx docs docs/_build/html
+```
+
 ## Design preview
 
 A standalone HTML mockup of the documentation design is included at
