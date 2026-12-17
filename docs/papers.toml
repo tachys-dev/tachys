@@ -5,6 +5,13 @@
 # tutorial in these docs (a path from the site root), shown as buttons.
 
 [[paper]]
+title = "Simulating Electron-Phonon Coupled Systems with Neural Quantum States"
+authors = "J. Blasek, H. Lange, T. Blatz, A. Bohrdt"
+year = 2026
+ref = "arXiv:2612.27158"
+url = "https://arxiv.org/abs/2612.27158"
+
+[[paper]]
 title = "Neural-Network Backflow Resonating Valence Bond States for Frustrated Quantum Spin Systems"
 authors = "L. L. Viteritti, A. Sinibaldi, R. Rende"
 year = 2026
